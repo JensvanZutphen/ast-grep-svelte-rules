@@ -31,12 +31,38 @@ npm install
 
 # Build the parser (adjust extension based on your OS)
 # Linux:
-npx tree-sitter build --output ../parsers/svelte.so
+npx tree-sitter build -o ../parsers/svelte.so
 # macOS:
-# npx tree-sitter build --output ../parsers/svelte.dylib
+# npx tree-sitter build -o ../parsers/svelte.dylib
 # Windows:
-# npx tree-sitter build --output ../parsers/svelte.dll
+# npx tree-sitter build -o ../parsers/svelte.dll
 ```
+
+Note: This relies on the tree-sitter CLI. Installing tree-sitter-cli or using npx is the intended path.
+
+### Configuration
+
+To use these rules with the custom Svelte parser, create an `sgconfig.yml` file in your project root:
+
+```yaml
+ruleDirs: [rules]
+
+customLanguages:
+  svelte:
+    libraryPath: ./parsers/svelte.so  # Adjust path as needed
+    extensions: [svelte]
+
+languageInjections:
+  - hostLanguage: svelte
+    rule:
+      pattern: <script$A>$CODE</script>
+    injected: ts
+```
+
+This configuration:
+- Discovers rules in the `rules/` directory
+- Loads the custom Svelte parser
+- Parses TypeScript code in `<script lang="ts">` blocks as TypeScript
 
 ## Available Rules
 
@@ -74,22 +100,53 @@ These rules help identify patterns that should be updated for Svelte 5:
 To run these rules against your Svelte codebase:
 
 ```bash
-# Run all configured rules
+# All configured rules (uses sgconfig.yml)
 ast-grep scan
 
-# Run a single rule
-ast-grep scan --rule rules/avoid-export-let.yml
+# One rule file, whole repo
+ast-grep scan --rule rules/avoid-export-let.yml .
 
-# Run rules on specific directory
-ast-grep scan --lang svelte src/
+# One rule file, a directory
+ast-grep scan --rule rules/avoid-export-let.yml src/
+
+# Ad-hoc pattern (no rule file)
+ast-grep run --lang svelte -p '{#if $COND}' src
 ```
 
-### Using with Custom Parser
+### Inline One-off Rules
 
-Make sure to specify the custom parser when running the rules:
+For quick checks without creating rule files:
 
 ```bash
-ast-grep scan --rule rules/avoid-export-let.yml --parser ./parsers/svelte.so src/
+# Find all {#if} blocks
+ast-grep scan --inline-rules '
+id: find-if-blocks
+language: svelte
+rule:
+  pattern: "{#if $COND}"
+' src
+```
+
+### Quality Checks in TypeScript
+
+For checking code in `<script lang="ts">` blocks:
+
+```bash
+# console.log
+ast-grep scan --inline-rules '
+id: no-console-log
+language: TypeScript
+rule:
+  pattern: console.log($$$)
+' src
+
+# any type (broad)
+ast-grep scan --inline-rules '
+id: no-any
+language: TypeScript
+rule:
+  regex: "\\b:any\\b"
+' src
 ```
 
 ## Integration Examples
@@ -97,7 +154,7 @@ ast-grep scan --rule rules/avoid-export-let.yml --parser ./parsers/svelte.so src
 ### Svelte 5 Migration Workflow
 
 ```bash
-# Scan for all legacy patterns
+# Scan for all legacy patterns (requires sgconfig.yml)
 ast-grep scan
 
 # Focus on specific legacy patterns
